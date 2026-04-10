@@ -1,0 +1,160 @@
+version: '3.8'
+
+# ──────────────────────────────────────────────────────────────────────────────
+# ЛР №4 — Мікросервісна архітектура
+# Subscription Platform — декомпозиція моноліту (ЛР №3)
+#
+# Сервіси:
+#   api-gateway      :3000  — єдина точка входу
+#   user-service     :3001  → user_db    (postgres :5433)
+#   catalog-service  :3002  → catalog_db (postgres :5434)
+#   billing-service  :3003  → billing_db (postgres :5435)
+#
+# Запуск: docker-compose up --build
+# ──────────────────────────────────────────────────────────────────────────────
+
+services:
+
+  # ── Бази даних (окремий екземпляр PostgreSQL для кожного сервісу) ──────────
+
+  user-db:
+    image: postgres:16-alpine
+    container_name: user_db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER:     postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB:       user_db
+    ports:
+      - '5433:5432'
+    volumes:
+      - user_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U postgres -d user_db']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  catalog-db:
+    image: postgres:16-alpine
+    container_name: catalog_db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER:     postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB:       catalog_db
+    ports:
+      - '5434:5432'
+    volumes:
+      - catalog_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U postgres -d catalog_db']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  billing-db:
+    image: postgres:16-alpine
+    container_name: billing_db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER:     postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB:       billing_db
+    ports:
+      - '5435:5432'
+    volumes:
+      - billing_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U postgres -d billing_db']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # ── Мікросервіси ──────────────────────────────────────────────────────────
+
+  user-service:
+    build:
+      context: ./user-service
+      dockerfile: Dockerfile
+    container_name: user_service
+    restart: unless-stopped
+    ports:
+      - '3001:3001'
+    environment:
+      APP_PORT: 3001
+      DB_HOST:  user-db
+      DB_PORT:  5432
+      DB_USER:  postgres
+      DB_PASS:  postgres
+      DB_NAME:  user_db
+    depends_on:
+      user-db:
+        condition: service_healthy
+
+  catalog-service:
+    build:
+      context: ./catalog-service
+      dockerfile: Dockerfile
+    container_name: catalog_service
+    restart: unless-stopped
+    ports:
+      - '3002:3002'
+    environment:
+      APP_PORT: 3002
+      DB_HOST:  catalog-db
+      DB_PORT:  5432
+      DB_USER:  postgres
+      DB_PASS:  postgres
+      DB_NAME:  catalog_db
+    depends_on:
+      catalog-db:
+        condition: service_healthy
+
+  billing-service:
+    build:
+      context: ./billing-service
+      dockerfile: Dockerfile
+    container_name: billing_service
+    restart: unless-stopped
+    ports:
+      - '3003:3003'
+    environment:
+      APP_PORT:            3003
+      DB_HOST:             billing-db
+      DB_PORT:             5432
+      DB_USER:             postgres
+      DB_PASS:             postgres
+      DB_NAME:             billing_db
+      USER_SERVICE_URL:    http://user-service:3001
+      CATALOG_SERVICE_URL: http://catalog-service:3002
+    depends_on:
+      billing-db:
+        condition: service_healthy
+      user-service:
+        condition: service_started
+      catalog-service:
+        condition: service_started
+
+  api-gateway:
+    build:
+      context: ./api-gateway
+      dockerfile: Dockerfile
+    container_name: api_gateway
+    restart: unless-stopped
+    ports:
+      - '3000:3000'
+    environment:
+      APP_PORT:            3000
+      USER_SERVICE_URL:    http://user-service:3001
+      CATALOG_SERVICE_URL: http://catalog-service:3002
+      BILLING_SERVICE_URL: http://billing-service:3003
+    depends_on:
+      - user-service
+      - catalog-service
+      - billing-service
+
+volumes:
+  user_pgdata:
+  catalog_pgdata:
+  billing_pgdata:

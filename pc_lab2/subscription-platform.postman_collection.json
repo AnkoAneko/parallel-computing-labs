@@ -1,0 +1,333 @@
+{
+  "info": {
+    "name": "Subscription Platform API",
+    "description": "Тестові запити для ЛР №2 — Платформа керування підписками",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:3000" },
+    { "key": "userId", "value": "" },
+    { "key": "planId", "value": "" },
+    { "key": "subscriptionId", "value": "" },
+    { "key": "paymentId", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "👤 Users",
+      "item": [
+        {
+          "name": "GET all users",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/users",
+            "description": "Отримати список всіх користувачів. Очікуваний код: 200"
+          }
+        },
+        {
+          "name": "POST create user",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const json = pm.response.json();",
+                  "pm.collectionVariables.set('userId', json.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/users",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Тестовий Користувач\",\n  \"email\": \"test@example.com\"\n}"
+            },
+            "description": "Створити нового користувача. Очікуваний код: 201"
+          }
+        },
+        {
+          "name": "GET user by ID",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/users/{{userId}}",
+            "description": "Отримати користувача за ID. Очікуваний код: 200"
+          }
+        },
+        {
+          "name": "PUT update user",
+          "request": {
+            "method": "PUT",
+            "url": "{{baseUrl}}/users/{{userId}}",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Оновлене Імʼя\"\n}"
+            },
+            "description": "Оновити дані користувача. Очікуваний код: 200"
+          }
+        },
+        {
+          "name": "GET user by ID — 404 (неіснуючий)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/users/00000000-0000-0000-0000-000000000000",
+            "description": "Запит неіснуючого користувача. Очікуваний код: 404"
+          }
+        },
+        {
+          "name": "POST create user — 400 (невалідний email)",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/users",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Невалідний\",\n  \"email\": \"not-an-email\"\n}"
+            },
+            "description": "Невалідний email. Очікуваний код: 400"
+          }
+        },
+        {
+          "name": "DELETE user",
+          "request": {
+            "method": "DELETE",
+            "url": "{{baseUrl}}/users/{{userId}}",
+            "description": "Видалити користувача. Очікуваний код: 204"
+          }
+        }
+      ]
+    },
+    {
+      "name": "📋 Plans",
+      "item": [
+        {
+          "name": "GET all plans",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/plans",
+            "description": "Отримати всі плани. Очікуваний код: 200"
+          }
+        },
+        {
+          "name": "POST create plan",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const json = pm.response.json();",
+                  "pm.collectionVariables.set('planId', json.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/plans",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Student\",\n  \"price\": 2.99,\n  \"durationDays\": 30,\n  \"description\": \"Студентський план\"\n}"
+            },
+            "description": "Створити план підписки. Очікуваний код: 201"
+          }
+        },
+        {
+          "name": "GET plan by ID",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/plans/{{planId}}",
+            "description": "Отримати план за ID. Очікуваний код: 200"
+          }
+        },
+        {
+          "name": "PUT update plan",
+          "request": {
+            "method": "PUT",
+            "url": "{{baseUrl}}/plans/{{planId}}",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"price\": 1.99\n}"
+            },
+            "description": "Оновити ціну плану. Очікуваний код: 200"
+          }
+        },
+        {
+          "name": "GET plan by ID — 404 (неіснуючий)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/plans/00000000-0000-0000-0000-000000000000",
+            "description": "Запит неіснуючого плану. Очікуваний код: 404"
+          }
+        },
+        {
+          "name": "DELETE plan",
+          "request": {
+            "method": "DELETE",
+            "url": "{{baseUrl}}/plans/{{planId}}",
+            "description": "Видалити план. Очікуваний код: 204"
+          }
+        }
+      ]
+    },
+    {
+      "name": "🔔 Subscriptions",
+      "item": [
+        {
+          "name": "GET all subscriptions",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/subscriptions",
+            "description": "Отримати всі підписки. Очікуваний код: 200"
+          }
+        },
+        {
+          "name": "POST create subscription",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const json = pm.response.json();",
+                  "pm.collectionVariables.set('subscriptionId', json.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/subscriptions",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"userId\": \"{{userId}}\",\n  \"planId\": \"{{planId}}\"\n}"
+            },
+            "description": "Створити підписку. Очікуваний код: 201"
+          }
+        },
+        {
+          "name": "GET subscription by ID",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/subscriptions/{{subscriptionId}}",
+            "description": "Отримати підписку за ID. Очікуваний код: 200"
+          }
+        },
+        {
+          "name": "GET subscriptions by user",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/subscriptions/user/{{userId}}",
+            "description": "Підписки конкретного користувача. Очікуваний код: 200"
+          }
+        },
+        {
+          "name": "PUT deactivate subscription",
+          "request": {
+            "method": "PUT",
+            "url": "{{baseUrl}}/subscriptions/{{subscriptionId}}",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"INACTIVE\"\n}"
+            },
+            "description": "Деактивувати підписку. Очікуваний код: 200"
+          }
+        },
+        {
+          "name": "GET subscription by ID — 404 (неіснуюча)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/subscriptions/00000000-0000-0000-0000-000000000000",
+            "description": "Запит неіснуючої підписки. Очікуваний код: 404"
+          }
+        }
+      ]
+    },
+    {
+      "name": "💳 Payments",
+      "item": [
+        {
+          "name": "GET all payments",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/payments",
+            "description": "Отримати всі платежі. Очікуваний код: 200"
+          }
+        },
+        {
+          "name": "POST create payment",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const json = pm.response.json();",
+                  "pm.collectionVariables.set('paymentId', json.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/payments",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"subscriptionId\": \"{{subscriptionId}}\",\n  \"amount\": 9.99\n}"
+            },
+            "description": "Створити платіж. Очікуваний код: 201"
+          }
+        },
+        {
+          "name": "GET payment by ID",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/payments/{{paymentId}}",
+            "description": "Отримати платіж за ID. Очікуваний код: 200"
+          }
+        },
+        {
+          "name": "GET payments by subscription",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/payments/subscription/{{subscriptionId}}",
+            "description": "Платежі конкретної підписки. Очікуваний код: 200"
+          }
+        },
+        {
+          "name": "PUT mark payment as PAID",
+          "request": {
+            "method": "PUT",
+            "url": "{{baseUrl}}/payments/{{paymentId}}",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"PAID\"\n}"
+            },
+            "description": "Позначити платіж як оплачений. Очікуваний код: 200"
+          }
+        },
+        {
+          "name": "GET payment by ID — 404 (неіснуючий)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/payments/00000000-0000-0000-0000-000000000000",
+            "description": "Запит неіснуючого платежу. Очікуваний код: 404"
+          }
+        },
+        {
+          "name": "DELETE payment",
+          "request": {
+            "method": "DELETE",
+            "url": "{{baseUrl}}/payments/{{paymentId}}",
+            "description": "Видалити платіж. Очікуваний код: 204"
+          }
+        }
+      ]
+    }
+  ]
+}
