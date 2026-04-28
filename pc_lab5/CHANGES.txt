@@ -1,0 +1,94 @@
+============================================================
+ЗМІНИ В ЛАБОРАТОРНІЙ РОБОТІ №5 (відносно ЛР №4)
+============================================================
+
+1. catalog-service/package.json
+   ДОДАНО залежності:
+   - @nestjs/cache-manager ^2.2.0   — офіційний модуль кешування NestJS
+   - cache-manager ^5.4.0           — ядро cache-manager v5
+   - cache-manager-ioredis-yet ^2.1.0 — Redis-адаптер для cache-manager v5
+   - ioredis ^5.3.2                 — Redis-клієнт для Node.js
+
+2. catalog-service/src/app.module.ts
+   ДОДАНО імпорт CacheModule.registerAsync() з глобальним scope.
+   Підключається до Redis через змінні середовища REDIS_HOST / REDIS_PORT.
+   TTL за замовчуванням — 60 секунд.
+
+3. catalog-service/src/plans/plans.service.ts  (ОСНОВНА ЗМІНА)
+   - Інжектовано CACHE_MANAGER через конструктор.
+   - findAll(): перед запитом до БД перевіряє Redis за ключем
+     "plans:all:<json-фільтр>". При cache miss — зберігає результат
+     на 30 секунд. При cache hit — повертає без звернення до PostgreSQL.
+   - findOne(): аналогічно з ключем "plans:one:<uuid>", TTL 120 секунд.
+   - create(): після запису до БД викликає invalidateListCache()
+     (видаляє всі ключі plans:all:*).
+   - update(): після запису до БД викликає invalidateOneCache(id)
+     та invalidateListCache().
+   - remove(): після видалення з БД викликає invalidateOneCache(id)
+     та invalidateListCache().
+
+4. catalog-service/src/plans/plans.controller.ts
+   Оновлено описи @ApiOperation() — додано інформацію про кешування
+   та інвалідацію для кожного ендпоінту.
+
+5. catalog-service/.env.example
+   ДОДАНО змінні:
+   - REDIS_HOST=localhost
+   - REDIS_PORT=6379
+
+6. catalog-service/Dockerfile  (+ усі інші Dockerfile)
+   Переписано на multi-stage build:
+   - Етап "builder": встановлює всі deps, компілює TypeScript → dist/
+   - Етап "runtime": копіює лише dist/ та production-залежності.
+   Переваги: менший розмір образу, немає devDependencies у prod.
+
+7. docker-compose.yml
+   ДОДАНО сервіс redis:
+     image: redis:7-alpine
+     command: redis-server --appendonly yes --maxmemory 128mb
+              --maxmemory-policy allkeys-lru
+     healthcheck: redis-cli ping
+     volume: redis_data (persistence між перезапусками)
+
+   ОНОВЛЕНО catalog-service:
+     - Додано env-змінні REDIS_HOST=redis, REDIS_PORT=6379
+     - Додано depends_on: redis (condition: service_healthy)
+
+   ДОДАНО volume: redis_data
+
+8. README.md
+   Повністю оновлено під ЛР №5 з описом кешування, схемою
+   контейнерів та командами для перевірки кешу.
+
+============================================================
+АРХІТЕКТУРА КЕШУВАННЯ
+============================================================
+
+Запит GET /plans/:id:
+
+  Client → api-gateway → catalog-service
+                              │
+                    ┌─────────▼──────────┐
+                    │  Cache lookup      │
+                    │  key: plans:one:id │
+                    └────────┬───────────┘
+                           hit│           miss
+                    ┌─────────▼──┐   ┌────▼────────┐
+                    │ Redis      │   │ PostgreSQL   │
+                    │ (відповідь │   │ (запит до БД)│
+                    │  миттєво) │   └────┬─────────┘
+                    └───────────┘        │
+                                  ┌──────▼──────────┐
+                                  │ cache.set(key,  │
+                                  │ result, 120s)   │
+                                  └─────────────────┘
+
+Інвалідація (PUT /plans/:id):
+
+  БД.save() → cache.del(plans:one:id)
+             → cache.del(plans:all:*)   ← всі варіанти списку
+
+============================================================
+
+docker exec redis_cache redis-cli del "plans:one:e7a5bcc2-b4c1-4b25-919b-dd32bba935dd"/
+docker exec redis_cache redis-cli keys "plans:*"
