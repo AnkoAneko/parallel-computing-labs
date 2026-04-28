@@ -1,0 +1,13 @@
+app:
+  port: 3000
+  name: Subscription Platform
+
+database:
+  host: ${DB_HOST:localhost}
+  port: ${DB_PORT:5432}
+  username: ${DB_USER:postgres}
+  password: ${DB_PASS:postgres}
+  name: ${DB_NAME:subscription_db}
+  synchronize: false        # вимкнено — використовуємо міграції
+  logging: true
+  migrations_run: true      # автоматично запускати міграції при старті
